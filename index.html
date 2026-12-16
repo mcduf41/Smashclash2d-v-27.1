@@ -1391,6 +1391,7 @@
 
                 // Pac-Man Dash Attack
                 this.isPacDash = false;
+                this.isUpAir = false;
                 this.pacDashTimer = 0;
 
                 // Mr. Game & Watch States
@@ -1437,6 +1438,7 @@
                 this.sonicSpringCooldown = 0;
                 this.pacHydrantCooldown = 0;
                 this.isPacDash = false;
+                this.isUpAir = false;
                 this.pacDashTimer = 0;
                 this.judgeNumber = null;
                 this.megaChargeFrames = 0;
@@ -1541,6 +1543,7 @@
                     this.isParasolActive = false;
                     this.isSonicBall = false;
                     this.isPacDash = false;
+                    this.isUpAir = false;
                     this.isAttacking = false;
                     this.isMegaCharging = false;
                     this.megaChargeFrames = 0;
@@ -1692,6 +1695,28 @@
                         if (!this.isScrewAttacking && !this.isShining && !this.isSonicBall && !this.isPacDash) {
                             this.activeHitbox = null;
                         }
+                    }
+                }
+
+                // Fox up air phases (both hitboxes sit above the character)
+                if (this.isUpAir) {
+                    const t = 26 - this.attackCooldown;
+                    const tilt = this.facing * 0.3;
+                    if (t === 3) {
+                        this.activeHitbox = { x: this.x - 12, y: this.y - 32, w: this.width + 24, h: 40, damage: 4, baseKnockback: 1.5, angle: -Math.PI / 2 + tilt * 0.5, once: true, isUpAir: true };
+                        createBurstParticles(this.x + this.width / 2, this.y - 14, '#fbbf24');
+                    } else if (t === 8) {
+                        this.activeHitbox = null;
+                    } else if (t === 10) {
+                        this.activeHitbox = { x: this.x - 14, y: this.y - 46, w: this.width + 28, h: 56, damage: 16, baseKnockback: 4.2, angle: -Math.PI / 2 + tilt, once: true, isUpAir: true };
+                        createBurstParticles(this.x + this.width / 2, this.y - 18, '#3b82f6');
+                        audio.playHit(false);
+                    } else if (t === 16) {
+                        this.activeHitbox = null;
+                    }
+                    if (this.attackCooldown <= 1) {
+                        this.isUpAir = false;
+                        this.activeHitbox = null;
                     }
                 }
 
@@ -1955,16 +1980,6 @@
             }
 
             performNormalAttack(input) {
-                if (this.charData.id === 'pacman' && ((input.left && this.facing === -1) || (input.right && this.facing === 1) || Math.abs(this.vx) > 2.0)) {
-                    this.isAttacking = true;
-                    this.isPacDash = true;
-                    this.pacDashTimer = 12;
-                    this.attackCooldown = 90;
-                    audio.playDash();
-                    createDustParticles(this.x + this.width / 2, this.y + this.height);
-                    return;
-                }
-
                 this.isAttacking = true;
                 this.attackCooldown = this.charData.id === 'puff' ? 10 : 18;
                 this.hitboxTimer = 10;
@@ -2230,6 +2245,15 @@
                 // 7. STAR (FOX)
                 if (this.charData.id === 'star') {
                     this.isAttacking = true;
+                    if (input.up && !input.down && !input.special2Triggered) {
+                        // Fox up air: double kick angled up (hit 1 weak, hit 2 strong), hitboxes above him
+                        this.isUpAir = true;
+                        this.attackCooldown = 26;
+                        this.hitboxTimer = 0;
+                        this.activeHitbox = null;
+                        audio.playSpecial();
+                        return;
+                    }
                     if (input.down || input.special2Triggered) {
                         this.isShining = true;
                         this.shineTimer = 5;
@@ -2701,6 +2725,7 @@
                 this.isParasolActive = false;
                 this.isSonicBall = false;
                 this.isPacDash = false;
+                this.isUpAir = false;
                 this.isAttacking = false;
                 this.isMegaCharging = false;
                 this.megaChargeFrames = 0;
@@ -3035,6 +3060,11 @@
                             const overlapY = hb.y < victim.y + victim.height && hb.y + hb.h > victim.y;
 
                             if (overlapX && overlapY) {
+                                if (hb.once) {
+                                    hb.hitIds = hb.hitIds || {};
+                                    if (hb.hitIds[victim.id]) return;
+                                    hb.hitIds[victim.id] = true;
+                                }
                                 victim.receiveHit(hb, attackerId);
                             }
                         }
