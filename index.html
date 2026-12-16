@@ -80,9 +80,19 @@
         #screen-results > :last-child { flex-wrap: wrap; justify-content: center; }
         #stage-select-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
         #screen-select > :nth-child(3) > :nth-child(2) { max-width: 100%; }
-        #mobile-touch-controls { padding: 10px; gap: 12px; }
-        #mobile-touch-controls > :first-child { flex-shrink: 0; }
-        #mobile-touch-controls > :last-child { display: grid; grid-template-columns: repeat(2, 48px); gap: 8px; }
+        /* Controles táctiles: botones grandes que escalan con la pantalla, separados de los bordes y del borde inferior
+           (zonas de gestos y barras del navegador) para poder pulsarlos sin problemas en móvil y iPad. */
+        #mobile-touch-controls {
+            --tb: clamp(60px, 16vmin, 100px);
+            padding: 0 calc(clamp(40px, 9vw, 130px) + env(safe-area-inset-right, 0px)) calc(clamp(40px, 11vh, 110px) + env(safe-area-inset-bottom, 0px)) calc(clamp(40px, 9vw, 130px) + env(safe-area-inset-left, 0px));
+            margin-bottom: 0; gap: 12px;
+        }
+        #mobile-touch-controls .touch-btn { width: var(--tb); height: var(--tb); font-size: calc(var(--tb) * 0.34); }
+        #mobile-touch-controls #touch-attack, #mobile-touch-controls #touch-special, #mobile-touch-controls #touch-special2, #mobile-touch-controls #touch-shield { font-size: calc(var(--tb) * 0.2); }
+        #mobile-touch-controls > :first-child { flex-shrink: 0; width: calc(var(--tb) * 3); height: calc(var(--tb) * 3); }
+        #touch-left, #touch-right { top: var(--tb); }
+        #touch-up, #touch-down { left: var(--tb); }
+        #mobile-touch-controls > :last-child { display: grid; grid-template-columns: repeat(2, var(--tb)); gap: calc(var(--tb) * 0.18); }
         .touch-btn { touch-action: none; }
         #network-status { position: absolute; bottom: 166px; left: 50%; transform: translateX(-50%); z-index: 15; max-width: 95%; padding: 4px 10px; background: #020617dd; color: #a7f3d0; border-radius: 8px; text-align: center; font: 12px sans-serif; pointer-events: none; }
         @media (max-width: 700px) {
@@ -454,7 +464,7 @@
             { id:'sparky', name: 'SPARKY', icon: 'P', bgClass: 'bg-amber-500', color: '#f59e0b', speed: 7.0, jumpPower: 14.2, maxJumps: 2, attackPower: 10, specialColor: '#facc15', desc: 'Impactrueno y embestida veloz' },
             { id: 'ape', name: 'APE', icon: 'D', bgClass: 'bg-yellow-800', color: '#854d0e', speed: 4.0, jumpPower: 11, maxJumps: 2, attackPower: 16, specialColor: '#ea580c', desc: 'Cabezazo enterrador y puñetazo gigante' },
             { id: 'bounty', name: 'BOUNTY', icon: 'S', bgClass: 'bg-orange-600', color: '#f97316', speed: 4.6, jumpPower: 12.2, maxJumps: 2, attackPower: 13, specialColor: '#06b6d4', desc: 'Disparo cargado y Screw Attack (Giro Smash)' },
-            { id: 'puff', name: 'PUFF', icon: 'J', bgClass: 'bg-pink-400', color: '#f4f4f6', speed: 4.2, jumpPower: 12.5, maxJumps: 6, attackPower: 8, specialColor: '#ed328e', desc: 'Descanso devastador y múltiples saltos' },
+            { id: 'puff', name: 'PUFF', icon: 'J', bgClass: 'bg-pink-400', color: '#FA28D7', speed: 4.2, jumpPower: 12.5, maxJumps: 6, attackPower: 2, specialColor: '#ed328e', desc: 'Descanso devastador y múltiples saltos' },
             { id: 'star', name: 'STAR', icon: 'F', bgClass: 'bg-cyan-600', color: '#06b6d4', speed: 7.1, jumpPower: 14.2, maxJumps: 2, attackPower: 10, specialColor: '#38bdf8', desc: 'Pistola láser ultrarrápida y reflector Shine' },
             { id: 'captain', name: 'CAPTAIN', icon: 'C', bgClass: 'bg-indigo-600', color: '#6366f1', speed: 7.3, jumpPower: 12.6, maxJumps: 2, attackPower: 15, specialColor: '#ef4444', desc: 'Patada eléctrica y Puñetazo Halcón' },
             { id: 'yoshi', name: 'YOSHI', icon: 'Y', bgClass: 'bg-lime-600', color: '#84cc16', speed: 4.9, jumpPower: 14.5, maxJumps: 2, attackPower: 16, specialColor: '#84cc16', desc: 'Lanzamiento de huevos de gran alcance' },
@@ -505,7 +515,7 @@
             {
                 id: 'pokemon_stadium',
                 name: 'POKÉMON STADIUM',
-                bgGradient: ['#0f172a', '#1e1b4b'],
+                bgGradient: ['#0f172a', '#0E0C24'],
                 mainIsland: { x: 160, y: 420, topW: 680, botW: 520, h: 115, color: '#1e293b', accent: '#ef4444', isPokemon: true },
                 platforms: [
                     { id: 'p1', basePosition: { x: 260, y: 310, w: 150, h: 14 }, moveType: 'none', color: '#94a3b8' },
@@ -515,7 +525,7 @@
             {
                 id: 'yoshis_island',
                 name: "YOSHI'S ISLAND",
-                bgGradient: ['#0284c7', '#0c4a6e'],
+                bgGradient: ['#001357', '#0c4a6e'],
                 mainIsland: { x: 190, y: 420, topW: 620, botW: 440, h: 110, color: '#15803d', accent: '#facc15', isYoshi: true },
                 platforms: [
                     { id: 'p1', basePosition: { x: 260, y: 310, w: 130, h: 14 }, moveType: 'sineY', amplitude: 25, speed: 0.02, color: '#eab308' },
@@ -1543,10 +1553,10 @@
                 // Update Pac-Man Dash Attack
                 if (this.isPacDash) {
                     this.pacDashTimer--;
-                    this.vx = this.facing * 11.5;
+                    this.vx = this.facing * 10.5;
                     createDustParticles(this.x + this.width / 2, this.y + this.height);
 
-                    const dashHitW = 44;
+                    const dashHitW = 32;
                     const dashHitX = this.facing === 1 ? this.x + this.width : this.x - dashHitW;
                     this.activeHitbox = {
                         x: dashHitX,
@@ -1563,7 +1573,7 @@
                         this.isPacDash = false;
                         this.isAttacking = false;
                         this.activeHitbox = null;
-                        this.attackCooldown = 8;
+                        this.attackCooldown = 18;
                     }
                 }
 
@@ -1948,16 +1958,16 @@
                 if (this.charData.id === 'pacman' && ((input.left && this.facing === -1) || (input.right && this.facing === 1) || Math.abs(this.vx) > 2.0)) {
                     this.isAttacking = true;
                     this.isPacDash = true;
-                    this.pacDashTimer = 22;
-                    this.attackCooldown = 28;
+                    this.pacDashTimer = 12;
+                    this.attackCooldown = 90;
                     audio.playDash();
                     createDustParticles(this.x + this.width / 2, this.y + this.height);
                     return;
                 }
 
                 this.isAttacking = true;
-                this.attackCooldown = 18;
-                this.hitboxTimer = 12;
+                this.attackCooldown = 60;
+                this.hitboxTimer = 10;
                 const hitW = 38;
                 const hitH = 28;
                 const hitX = this.facing === 1 ? this.x + this.width : this.x - hitW;
@@ -1991,8 +2001,8 @@
                 if (this.charData.id === 'plumber') {
                     this.isAttacking = true;
                     if (input.special2Triggered) {
-                        this.attackCooldown = 30;
-                        this.hitboxTimer = 14;
+                        this.attackCooldown = 32;
+                        this.hitboxTimer = 5;
                         const hitW = 48;
                         const hitH = 48;
                         const hitX = this.facing === 1 ? this.x + this.width - 4 : this.x - hitW + 4;
@@ -2003,8 +2013,8 @@
                             y: hitY,
                             w: hitW,
                             h: hitH,
-                            damage: 22,
-                            baseKnockback: 6,
+                            damage: 16,
+                            baseKnockback: 3,
                             angle: this.facing === 1 ? Math.PI / 3 : 2 * Math.PI / 3,
                             isMeteor: true
                         };
@@ -2229,19 +2239,19 @@
                         return;
                     }
 
-                    this.attackCooldown = 8;
+                    this.attackCooldown = 7;
                     projectiles.push({
                         x: this.facing === 1 ? this.x + this.width + 6 : this.x - 6,
                         y: this.y + 20,
                         vx: this.facing * 18,
                         vy: 0,
-                        radius: 4,
+                        radius: 5,
                         damage: 3,
                         baseKnockback: 1,
                         color: '#ef4444',
                         type: 'laser',
                         owner: this.id,
-                        life: 25
+                        life: 30
                     });
                     audio.playLaser();
                     return;
@@ -2253,8 +2263,8 @@
                     if (input.up) {
                         this.vy = -16;
                         this.attackCooldown = 25;
-                        this.hitboxTimer = 16;
-                        this.activeHitbox = { x: this.x - 10, y: this.y - 12, w: this.width + 20, h: this.height + 20, damage: 15, baseKnockback: 12, angle: -Math.PI / 2 };
+                        this.hitboxTimer = 8;
+                        this.activeHitbox = { x: this.x - 10, y: this.y - 12, w: this.width + 20, h: this.height + 20, damage: 5, baseKnockback: 5, angle: -Math.PI / 2 };
                         createBurstParticles(this.x + this.width / 2, this.y + this.height / 2, '#ef4444');
                         return;
                     }
@@ -2262,25 +2272,25 @@
                         this.attackCooldown = 22;
                         this.hitboxTimer = 14;
                         this.vx = this.facing * 10;
-                        const kickW = 50;
+                        const kickW = 35;
                         const kickX = this.facing === 1 ? this.x + this.width : this.x - kickW;
                         this.activeHitbox = {
                             x: kickX, y: this.y + 10, w: kickW, h: 36,
-                            damage: 18, baseKnockback: 14, angle: this.facing === 1 ? -Math.PI / 4 : -3 * Math.PI / 4,
+                            damage: 18, baseKnockback: 6, angle: this.facing === 1 ? -Math.PI / 4 : -3 * Math.PI / 4,
                             isElectric: true
                         };
                         createElectricParticles(kickX + kickW / 2, this.y + 20);
                         audio.playElectric();
                         return;
                     }
-                    this.attackCooldown = 38;
-                    this.hitboxTimer = 16;
+                    this.attackCooldown = 70;
+                    this.hitboxTimer = 7;
                     this.vx = this.facing * 4;
-                    const punchW = 54;
+                    const punchW = 42;
                     const punchX = this.facing === 1 ? this.x + this.width : this.x - punchW;
                     this.activeHitbox = {
                         x: punchX, y: this.y + 6, w: punchW, h: 40,
-                        damage: 26, baseKnockback: 20, angle: this.facing === 1 ? -Math.PI / 5 : -4 * Math.PI / 5
+                        damage: 26, baseKnockback: 7, angle: this.facing === 1 ? -Math.PI / 5 : -4 * Math.PI / 5
                     };
                     screenShake = 12;
                     createBurstParticles(punchX + punchW / 2, this.y + 20, '#ef4444');
@@ -2358,7 +2368,7 @@
                     this.isAttacking = true;
                     if (input.special2Triggered) {
                         if (this.sheikVanishTimer > 0) return;
-                        this.attackCooldown = 60;
+                        this.attackCooldown = 50;
                         this.sheikVanishTimer = 30;
                         this.invulnerableTimer = 20;
                         createBurstParticles(this.x + this.width / 2, this.y + this.height / 2, '#cbd5e1');
@@ -2386,7 +2396,7 @@
                 // 12. ICE CLIMBERS
                 if (this.charData.id === 'ice_climbers') {
                     this.isAttacking = true;
-                    this.attackCooldown = 22;
+                    this.attackCooldown = 16;
                     projectiles.push({
                         x: this.facing === 1 ? this.x + this.width + 5 : this.x - 5,
                         y: this.y + 20,
@@ -2397,7 +2407,7 @@
                         color: '#38bdf8',
                         type: 'ice_shot',
                         owner: this.id,
-                        life: 120
+                        life: 130
                     });
                     if (this.partner) {
                         setTimeout(() => {
