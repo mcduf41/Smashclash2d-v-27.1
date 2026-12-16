@@ -1966,7 +1966,7 @@
                 }
 
                 this.isAttacking = true;
-                this.attackCooldown = 60;
+                this.attackCooldown = this.charData.id === 'puff' ? 10 : 18;
                 this.hitboxTimer = 10;
                 const hitW = 38;
                 const hitH = 28;
@@ -1981,7 +1981,7 @@
                     w: hitW,
                     h: hitH,
                     damage: this.charData.attackPower || 10,
-                    baseKnockback: 7.0,
+                    baseKnockback: 4.0,
                     angle: this.facing === 1 ? -Math.PI / 4 : -3 * Math.PI / 4,
                     isElectric: isCaptain,
                     isNormalHitbox: true
@@ -2029,8 +2029,8 @@
                     if (input.up) {
                         this.vy = -18;
                         this.attackCooldown = 30;
-                        this.hitboxTimer = 9;
-                        this.activeHitbox = { x: this.x - 8, y: this.y - 15, w: this.width + 16, h: this.height + 20, damage: 11, baseKnockback: 5, angle: -Math.PI / 2 };
+                        this.hitboxTimer = 5;
+                        this.activeHitbox = { x: this.x - 8, y: this.y - 15, w: this.width + 16, h: this.height + 20, damage: 8, baseKnockback: 4.5, angle: -Math.PI / 2 };
                         createBurstParticles(this.x + this.width / 2, this.y, '#ef4444');
                         audio.playSpecial();
                         return;
