@@ -3222,13 +3222,8 @@
                 ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.top - 14, 2.2, 0, Math.PI * 2); ctx.fill();
                 if (on) { ctx.fillStyle = 'rgba(255,70,70,0.25)'; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.top - 14, 7, 0, Math.PI * 2); ctx.fill(); }
             });
-            // marcador animado: ecualizador y punto de "en vivo"
+            // marcador: punto de "en vivo"
             ctx.save();
-            for (let i = 0; i < 14; i++) {
-                const h = 12 + (0.25 + 0.75 * Math.abs(Math.sin(t * 0.06 + i * 0.75))) * 106;
-                ctx.fillStyle = i < 5 ? '#ef4444' : (i < 9 ? '#facc15' : '#22d3ee');
-                ctx.fillRect((i < 7 ? 296 : 575 - 7 * 19) + i * 19, 266 - h, 14, h);
-            }
             ctx.fillStyle = 'rgba(239,68,68,' + (0.55 + 0.45 * Math.sin(t * 0.12)) + ')';
             ctx.beginPath(); ctx.arc(298, 120, 5, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
