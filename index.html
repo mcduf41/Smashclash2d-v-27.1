@@ -1520,6 +1520,7 @@
 
             update(stage, computedPlatforms) {
                 if (this.invulnerableTimer > 0) this.invulnerableTimer--;
+                if (this.spotdodgeCooldown > 0) this.spotdodgeCooldown--;
 
                 if (this.sheikVanishTimer > 0) {
                     this.sheikVanishTimer--;
@@ -1734,7 +1735,7 @@
                     this.vx *= 0.85;
                 }
 
-                if (input.down && this.isGrounded && this.standingOnPlatform && this.standingOnPlatform.isSoft) {
+                if (input.down && this.isGrounded && this.standingOnPlatform && this.standingOnPlatform.isSoft && !(input.shield && this.shieldHealth > 10)) {
                     this.dropThroughTimer = 15;
                     this.isGrounded = false;
                     this.y += 4;
@@ -1745,10 +1746,19 @@
                     this.isShielding = true;
                     this.vx *= 0.8;
                     this.shieldHealth = Math.max(0, this.shieldHealth - 0.4);
+
+                    // Spot dodge: shield + down on the ground/platform = 20 ticks of invincibility, then a cooldown
+                    if (input.down && !this.prevDownSD && !(this.spotdodgeCooldown > 0)) {
+                        this.invulnerableTimer = Math.max(this.invulnerableTimer, 20);
+                        this.spotdodgeCooldown = 50;
+                        createDustParticles(this.x + this.width / 2, this.y + this.height);
+                    }
                 } else {
                     this.isShielding = false;
                     this.shieldHealth = Math.min(100, this.shieldHealth + 0.2);
                 }
+
+                this.prevDownSD = !!input.down;
 
                 if (!this.isShielding) {
                     const speed = this.isSonicBall ? this.charData.speed * 1.35 : this.charData.speed;
@@ -1806,11 +1816,16 @@
                         }
                     }
 
+                    const upSpecialTriggered = !!input.shield && !this.prevShieldAir && !this.isGrounded;
+                    this.prevShieldAir = !!input.shield;
                     if (!this.isAttacking || this.isSonicBall) {
                         if (input.attackTriggered) {
                             this.performNormalAttack(input);
+                        } else if (upSpecialTriggered) {
+                            // Up specials: shield button pressed while in the air
+                            this.performSpecialAttack({ ...input, up: true, down: false, specialTriggered: true, special2Triggered: false });
                         } else if (input.specialTriggered || input.special2Triggered) {
-                            this.performSpecialAttack(input);
+                            this.performSpecialAttack({ ...input, up: false });
                         }
                     }
                 }
@@ -1955,7 +1970,7 @@
 
                         if (this.y > mainIsland.y - 40) {
                             jumpTriggered = true;
-                            if (this.jumpsLeft === 0) specialTriggered = true;
+                            if (this.jumpsLeft === 0) shield = true;
                         }
                     } else {
                         if (Math.abs(dx) > 40) {
@@ -1980,6 +1995,16 @@
             }
 
             performNormalAttack(input) {
+                if (this.charData.id === 'pacman' && ((input.left && this.facing === -1) || (input.right && this.facing === 1) || Math.abs(this.vx) > 2.0)) {
+                    this.isAttacking = true;
+                    this.isPacDash = true;
+                    this.pacDashTimer = 12;
+                    this.attackCooldown = 90;
+                    audio.playDash();
+                    createDustParticles(this.x + this.width / 2, this.y + this.height);
+                    return;
+                }
+
                 this.isAttacking = true;
                 this.attackCooldown = this.charData.id === 'puff' ? 10 : 18;
                 this.hitboxTimer = 10;
@@ -2345,7 +2370,7 @@
                 // 10. PEACH
                 if (this.charData.id === 'peach') {
                     this.isAttacking = true;
-                    if (input.specialTriggered || input.up) {
+                    if (input.up) {
                         this.vy = -15;
                         this.isGrounded = false;
                         this.isParasolActive = true;
@@ -2523,7 +2548,7 @@
 
                 // 14. SONIC
                 if (this.charData.id === 'sonic') {
-                    if (!this.isGrounded || input.up) {
+                    if (input.up) {
                         if (this.sonicSpringCooldown <= 0) {
                             this.isAttacking = true;
                             this.vy = -18;
