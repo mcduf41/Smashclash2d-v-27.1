@@ -2029,8 +2029,8 @@
                     if (input.up) {
                         this.vy = -18;
                         this.attackCooldown = 25;
-                        this.hitboxTimer = 18;
-                        this.activeHitbox = { x: this.x - 8, y: this.y - 15, w: this.width + 16, h: this.height + 20, damage: 16, baseKnockback: 14, angle: -Math.PI / 2 };
+                        this.hitboxTimer = 10;
+                        this.activeHitbox = { x: this.x - 8, y: this.y - 15, w: this.width + 16, h: this.height + 20, damage: 8, baseKnockback: 5, angle: -Math.PI / 2 };
                         createBurstParticles(this.x + this.width / 2, this.y, '#ef4444');
                         audio.playSpecial();
                         return;
