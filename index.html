@@ -464,7 +464,7 @@
             { id:'sparky', name: 'SPARKY', icon: 'P', bgClass: 'bg-amber-500', color: '#f59e0b', speed: 7.0, jumpPower: 14.2, maxJumps: 2, attackPower: 10, specialColor: '#facc15', desc: 'Impactrueno y embestida veloz' },
             { id: 'ape', name: 'APE', icon: 'D', bgClass: 'bg-yellow-800', color: '#854d0e', speed: 4.0, jumpPower: 11, maxJumps: 2, attackPower: 16, specialColor: '#ea580c', desc: 'Cabezazo enterrador y puñetazo gigante' },
             { id: 'bounty', name: 'BOUNTY', icon: 'S', bgClass: 'bg-orange-600', color: '#f97316', speed: 4.6, jumpPower: 12.2, maxJumps: 2, attackPower: 13, specialColor: '#06b6d4', desc: 'Disparo cargado y Screw Attack (Giro Smash)' },
-            { id: 'puff', name: 'PUFF', icon: 'J', bgClass: 'bg-pink-400', color: '#FA28D7', speed: 4.2, jumpPower: 12.5, maxJumps: 6, attackPower: 2, specialColor: '#ed328e', desc: 'Descanso devastador y múltiples saltos' },
+            { id: 'puff', name: 'PUFF', icon: 'J', bgClass: 'bg-pink-400', color: '#EC7AF5', speed: 4.2, jumpPower: 12.5, maxJumps: 6, attackPower: 2, specialColor: '#ed328e', desc: 'Descanso devastador y múltiples saltos' },
             { id: 'star', name: 'STAR', icon: 'F', bgClass: 'bg-cyan-600', color: '#06b6d4', speed: 7.1, jumpPower: 14.2, maxJumps: 2, attackPower: 10, specialColor: '#38bdf8', desc: 'Pistola láser ultrarrápida y reflector Shine' },
             { id: 'captain', name: 'CAPTAIN', icon: 'C', bgClass: 'bg-indigo-600', color: '#6366f1', speed: 7.3, jumpPower: 12.6, maxJumps: 2, attackPower: 15, specialColor: '#ef4444', desc: 'Patada eléctrica y Puñetazo Halcón' },
             { id: 'yoshi', name: 'YOSHI', icon: 'Y', bgClass: 'bg-lime-600', color: '#84cc16', speed: 4.9, jumpPower: 14.5, maxJumps: 2, attackPower: 16, specialColor: '#84cc16', desc: 'Lanzamiento de huevos de gran alcance' },
@@ -662,7 +662,7 @@
         const INTERP_DELAY_MS = 80;                 // el invitado dibuja ~80 ms en el pasado, mezclando las dos últimas actualizaciones
         let worldSnaps = [];
         const sentParticles = new WeakSet();        // partículas que el anfitrión ya envió (el invitado las mueve solo)
-        const NET_PLAYER_SKIP = ['charData', 'aiTargetKey', 'aiDecisionTimer', 'isCPU', 'colorScheme', 'posHistory', 'standingOnPlatform'];
+        const NET_PLAYER_SKIP = ['charData', 'aiTargetKey', 'aiDecisionTimer', 'aiQueue', 'isCPU', 'colorScheme', 'posHistory', 'standingOnPlatform'];
         function netPlayers() {
             return players.map(p => { const o = {}; for (const k in p) if (!NET_PLAYER_SKIP.includes(k)) o[k] = p[k]; return o; });
         }
@@ -1363,6 +1363,7 @@
                 this.activeHitbox = null;
                 this.hitstun = 0;
                 this.aiDecisionTimer = 0;
+                this.aiQueue = [];
                 this.aiTargetKey = {};
                 this.dropThroughTimer = 0;
                 this.standingOnPlatform = null;
@@ -1388,6 +1389,7 @@
 
                 // Pac-Man Hydrant Cooldown
                 this.pacHydrantCooldown = 0;
+                this.pacTrampolineCooldown = 0;
 
                 // Pac-Man Dash Attack
                 this.isPacDash = false;
@@ -1437,6 +1439,7 @@
                 this.sonicBallTimer = 0;
                 this.sonicSpringCooldown = 0;
                 this.pacHydrantCooldown = 0;
+                this.pacTrampolineCooldown = 0;
                 this.isPacDash = false;
                 this.isUpAir = false;
                 this.pacDashTimer = 0;
@@ -1533,6 +1536,7 @@
                     this.sonicSpringCooldown--;
                 }
 
+                if (this.pacTrampolineCooldown > 0) this.pacTrampolineCooldown--;
                 if (this.pacHydrantCooldown > 0) {
                     this.pacHydrantCooldown--;
                 }
@@ -1947,51 +1951,174 @@
             }
 
             updateAI(computedPlatforms) {
-                this.aiDecisionTimer--;
-                if (this.aiDecisionTimer <= 0) {
-                    this.aiDecisionTimer = 8 + Math.floor(Math.random() * 8);
-                    
-                    const opponent = players.find(p => p !== this);
-                    if (!opponent) return;
+                // one-tick pulses (jump) are consumed by the previous getInputs
+                if (this.aiTargetKey) this.aiTargetKey.jumpTriggered = false;
 
-                    const dx = (opponent.x + opponent.width / 2) - (this.x + this.width / 2);
-                    const dy = (opponent.y + opponent.height / 2) - (this.y + this.height / 2);
-                    const dist = Math.hypot(dx, dy);
+                const opponent = players.find(p => p !== this);
+                if (!opponent) return;
 
-                    let left = false, right = false, jumpTriggered = false, down = false;
-                    let attackTriggered = false, specialTriggered = false, special2Triggered = false, shield = false;
+                const dx = (opponent.x + opponent.width / 2) - (this.x + this.width / 2);
+                const dy = (opponent.y + opponent.height / 2) - (this.y + this.height / 2);
+                const dist = Math.hypot(dx, dy);
+                const dirKey = dx > 0 ? 'right' : 'left';
+                const wantFacing = dx > 0 ? 1 : -1;
+                const canAct = !this.isAttacking && !(this.cannotAttackTimer > 0) && this.hitstun <= 0;
 
-                    const mainIsland = activeStage.mainIsland;
-                    const isOffstage = this.x < mainIsland.x - 40 || this.x > mainIsland.x + mainIsland.topW + 40;
+                const mainIsland = activeStage.mainIsland;
+                const isOffstage = this.x < mainIsland.x - 40 || this.x > mainIsland.x + mainIsland.topW + 40;
 
-                    if (isOffstage) {
-                        if (this.x < V_WIDTH / 2) right = true;
-                        else left = true;
-
-                        if (this.y > mainIsland.y - 40) {
-                            jumpTriggered = true;
-                            if (this.jumpsLeft === 0) shield = true;
-                        }
+                // ---- scripted combos (queue of steps) ----
+                if (this.aiQueue && this.aiQueue.length) {
+                    if (this.hitstun > 0 || isOffstage || this.cannotAttackTimer > 0 && !this.isAttacking) {
+                        this.aiQueue = [];
                     } else {
-                        if (Math.abs(dx) > 40) {
-                            if (dx > 0) right = true;
-                            else left = true;
+                        const st = this.aiQueue[0];
+                        const k = { left: false, right: false, up: false, down: false, attackTriggered: false, special: false, specialTriggered: false, special2: false, special2Triggered: false, shield: false, jumpTriggered: false };
+                        if (st.toward && Math.abs(dx) > 18) k[dirKey] = true;
+                        if (st.face && this.facing !== wantFacing) k[dirKey] = true;
+                        const ready = (!st.ready || canAct) && (!st.when || st.when());
+                        if (!st.fired && !ready) {
+                            st.waited = (st.waited || 0) + 1;
+                            if (st.waited > (st.timeout || 45)) { this.aiQueue = []; }
+                        } else {
+                            const first = !st.fired;
+                            st.fired = true;
+                            if (first) {
+                                if (st.jump) k.jumpTriggered = true;
+                                if (st.attack) k.attackTriggered = true;
+                                if (st.sp) k.specialTriggered = true;
+                                if (st.sp2) k.special2Triggered = true;
+                            }
+                            if (st.shieldAir) k.shield = true;
+                            if (st.hold) k.special = true;
+                            st.t--;
+                            if (st.t <= 0) this.aiQueue.shift();
                         }
+                        this.aiTargetKey = k;
+                        return;
+                    }
+                }
 
-                        if (dy < -60 && Math.random() < 0.6) jumpTriggered = true;
+                this.aiDecisionTimer--;
+                if (this.aiDecisionTimer > 0) return;
+                this.aiDecisionTimer = 6 + Math.floor(Math.random() * 6);
 
-                        if (dist < 70) {
-                            if (Math.random() < 0.5) attackTriggered = true;
-                            else if (Math.random() < 0.3) special2Triggered = true;
-                            else if (Math.random() < 0.2) shield = true;
-                        } else if (dist < 260 && Math.random() < 0.4) {
-                            if (Math.random() < 0.5) special2Triggered = true;
-                            else specialTriggered = true;
+                let left = false, right = false, jumpTriggered = false, down = false;
+                let attackTriggered = false, specialTriggered = false, special2Triggered = false, shield = false;
+                const id = this.charData.id;
+                const roll = (p) => Math.random() < p;
+                const grounded = this.isGrounded;
+                const oppAbove = dy < -45 && Math.abs(dx) < 110;
+                const rangedChars = ['hero', 'sparky', 'bounty', 'star', 'mr_game_watch', 'megaman'];
+                const isRanged = rangedChars.includes(id);
+                const faceFix = () => { if (this.facing !== wantFacing) { if (dx > 0) right = true; else left = true; } };
+                const queue = (steps) => { this.aiQueue = steps.filter(Boolean).map(s => ({ t: 1, ...s })); };
+                const jumpStep = grounded ? { jump: true, toward: true, t: 3 } : null;
+                let handled = false;
+
+                if (isOffstage) {
+                    if (this.x < V_WIDTH / 2) right = true;
+                    else left = true;
+
+                    if (this.y > mainIsland.y - 40) {
+                        jumpTriggered = true;
+                        if (this.jumpsLeft === 0) shield = true;   // up special (shield in the air)
+                    }
+                } else {
+                    // ---- movement ----
+                    const stopDist = id === 'mr_game_watch' ? 130 : (isRanged ? 230 : 40);
+                    if (Math.abs(dx) > stopDist) {
+                        if (dx > 0) right = true;
+                        else left = true;
+                    }
+                    if (dy < -60 && roll(0.6)) jumpTriggered = true;
+
+                    // ---- character tendencies ----
+                    if (id === 'plumber') {
+                        if (dist < 130 && canAct && dy < 40 && roll(0.55)) {
+                            queue([jumpStep, { shieldAir: true, ready: true, when: () => !this.isGrounded, t: 2 }, { toward: true, t: 6 }, { sp2: true, toward: true, ready: true, timeout: 60, t: 2 }]);
+                            handled = true;
+                        } else if (dist < 130 && roll(0.4)) attackTriggered = true;
+                        else if (dist >= 130 && dist < 300 && roll(0.35)) { specialTriggered = true; faceFix(); }
+                    } else if (id === 'hero') {
+                        if (dist > 90 && dist < 420 && roll(0.7)) { if (roll(0.6)) special2Triggered = true; else specialTriggered = true; faceFix(); }
+                        else if (dist <= 90) { if (roll(0.35)) special2Triggered = true; else if (roll(0.5)) attackTriggered = true; }
+                    } else if (id === 'sparky') {
+                        if (!grounded && this.vy > 1 && this.jumpsLeft > 0 && this.y < mainIsland.y - 40 && roll(0.45)) jumpTriggered = true;   // stall in the air
+                        if (dist < 150 && canAct && roll(0.5)) {
+                            queue([{ sp2: true, toward: true, ready: true, t: 6 }, { attack: true, toward: true, ready: true, t: 2 }, { sp2: true, toward: true, ready: true, t: 6 }, { attack: true, toward: true, ready: true, t: 2 }]);
+                            handled = true;
+                        } else if (dist >= 110 && roll(0.7)) { specialTriggered = true; faceFix(); }
+                        else if (dist < 110 && roll(0.4)) attackTriggered = true;
+                    } else if (id === 'ape') {
+                        if (dist < 95 && grounded && canAct && roll(0.65)) {
+                            queue([{ sp: true, toward: true, ready: true, t: 2 }, { sp2: true, toward: true, ready: true, timeout: 120, t: 2 }]);
+                            handled = true;
+                        } else if (dist < 95 && roll(0.4)) attackTriggered = true;
+                    } else if (id === 'bounty') {
+                        if (oppAbove && canAct && roll(0.85)) { queue([{ sp2: true, ready: true, t: 2 }]); handled = true; }
+                        else if (dist > 90 && roll(0.75)) { specialTriggered = true; faceFix(); }
+                        else if (dist <= 90 && roll(0.4)) attackTriggered = true;
+                    } else if (id === 'puff') {
+                        if (dist < 75 && canAct && roll(0.55)) {
+                            queue([{ attack: true, toward: true, ready: true, t: 1 }, { sp: true, toward: true, ready: true, when: () => Math.hypot((opponent.x + opponent.width / 2) - (this.x + this.width / 2), (opponent.y + opponent.height / 2) - (this.y + this.height / 2)) < 55, timeout: 25, t: 2 }]);
+                            handled = true;
                         }
+                    } else if (id === 'star') {
+                        if (dist > 110 && roll(0.7)) { specialTriggered = true; faceFix(); }
+                        else if (dist <= 110 && roll(0.45)) special2Triggered = true;   // shine
+                        else if (dist <= 70 && roll(0.4)) attackTriggered = true;
+                    } else if (id === 'captain') {
+                        if (dist < 150 && canAct && dy < 40 && roll(0.55)) {
+                            queue([jumpStep, { shieldAir: true, ready: true, when: () => !this.isGrounded, t: 2 }, { toward: true, t: 3 }, { sp2: true, toward: true, ready: true, timeout: 50, t: 2 }]);
+                            handled = true;
+                        } else if (dist < 80 && roll(0.4)) attackTriggered = true;
+                    } else if (id === 'peach') {
+                        if (!grounded && this.vy > 2 && this.y < mainIsland.y - 20) {
+                            if (dist > 110 && canAct && roll(0.35)) shield = true;           // parasol to stay in the air
+                            else if (dist > 110 && this.jumpsLeft > 0 && roll(0.25)) jumpTriggered = true;
+                        }
+                        if (dist > 100 && dist < 320 && roll(0.4)) { specialTriggered = true; faceFix(); }
+                        else if (dist <= 80 && roll(0.45)) attackTriggered = true;
+                    } else if (id === 'ice_climbers') {
+                        if (dist < 90) { if (roll(0.9)) attackTriggered = true; }
+                        else if (dist < 300 && roll(0.3)) specialTriggered = true;
+                    } else if (id === 'pacman') {
+                        if (grounded && canAct && dist > 30 && dist < 340 && roll(0.8)) {
+                            // run toward the opponent and dash attack
+                            left = dx < 0; right = dx > 0;
+                            attackTriggered = true;
+                        } else if (dist <= 30 && roll(0.5)) attackTriggered = true;
+                    } else if (id === 'mr_game_watch') {
+                        if (dist > 100 && roll(0.65)) { specialTriggered = true; faceFix(); }
+                        else if (dist <= 100 && roll(0.5)) special2Triggered = true;     // judge hammer
+                        else if (dist > 100 && roll(0.2)) special2Triggered = true;
+                    } else if (id === 'megaman') {
+                        if (canAct && dist > 70 && roll(0.85)) {
+                            const long = roll(0.15);
+                            queue([{ hold: true, face: true, t: long ? 55 + Math.floor(Math.random() * 20) : 4 + Math.floor(Math.random() * 4) }, { t: 2 }, roll(0.35) ? { sp2: true, face: true, ready: true, t: 2 } : null]);
+                            handled = true;
+                        } else if (dist <= 70 && roll(0.5)) attackTriggered = true;
                     }
 
-                    this.aiTargetKey = { left, right, up: jumpTriggered, down, attackTriggered, specialTriggered, special2Triggered, shield };
+                    // ---- generic behaviour for everyone not handled above ----
+                    if (!handled && !['plumber','hero','sparky','ape','bounty','puff','star','captain','peach','ice_climbers','pacman','mr_game_watch','megaman'].includes(id)) {
+                        if (dist < 70) {
+                            if (roll(0.5)) attackTriggered = true;
+                            else if (roll(0.3)) special2Triggered = true;
+                            else if (roll(0.2)) shield = true;
+                        } else if (dist < 260 && roll(0.4)) {
+                            if (roll(0.5)) special2Triggered = true;
+                            else specialTriggered = true;
+                        }
+                    } else if (!handled && dist < 70 && !attackTriggered && !specialTriggered && !special2Triggered && roll(0.15)) {
+                        shield = true;
+                    }
                 }
+
+                if (handled) return;
+
+                this.aiTargetKey = { left, right, up: false, down, jumpTriggered, attackTriggered, special: false, specialTriggered, special2: false, special2Triggered, shield };
             }
 
             performNormalAttack(input) {
@@ -2481,7 +2608,34 @@
 
                 // 13. PAC-MAN
                 if (this.charData.id === 'pacman') {
-                    if (input.up || input.special2Triggered) {
+                    if (input.up && !input.special2Triggered) {
+                        // Trampoline: like Sonic's spring but a rectangle and a lower bounce
+                        if (this.pacTrampolineCooldown > 0) return;
+                        this.isAttacking = true;
+                        this.vy = -13;
+                        this.jumpsLeft = this.maxJumps;
+                        this.pacTrampolineCooldown = 180;
+                        this.attackCooldown = 20;
+
+                        projectiles.push({
+                            x: this.x + this.width / 2,
+                            y: this.y + this.height + 6,
+                            vx: 0,
+                            vy: 0,
+                            radius: 12,
+                            rectW: 44,
+                            rectH: 14,
+                            damage: 1,
+                            color: '#ef4444',
+                            type: 'pac_trampoline',
+                            owner: this.id,
+                            life: 120
+                        });
+                        audio.playJump();
+                        return;
+                    }
+
+                    if (input.special2Triggered) {
                         if (this.pacHydrantCooldown > 0) return;
 
                         this.isAttacking = true;
@@ -2925,6 +3079,49 @@
                     ctx.fillText(this.charData.icon, this.x + this.width / 2, this.y + 36);
                 }
 
+                // Puff: red flower on its head
+                if (this.charData.id === 'puff') {
+                    ctx.save();
+                    const fx = this.x + this.width / 2 + this.facing * 7;
+                    const fy = this.y - 1;
+                    ctx.translate(fx, fy);
+                    ctx.rotate(this.facing * 0.25);
+                    for (let k = 0; k < 5; k++) {
+                        ctx.save();
+                        ctx.rotate(k * (Math.PI * 2 / 5) - Math.PI / 2);
+                        ctx.fillStyle = '#dc2626';
+                        ctx.strokeStyle = '#7f1d1d';
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.ellipse(0, -8, 6.5, 9, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.strokeStyle = 'rgba(127, 29, 29, 0.55)';
+                        ctx.beginPath();
+                        ctx.moveTo(0, -3);
+                        ctx.lineTo(0, -13);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(5, -8, 8, -14);
+                    ctx.stroke();
+                    ctx.fillStyle = '#facc15';
+                    for (let k = 0; k < 4; k++) {
+                        ctx.beginPath();
+                        ctx.arc(5 + k * 1, -8 - k * 2, 1.7, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
                 // RENDERING VISUAL DE HITBOX DEL GOLPE NORMAL
                 if (this.activeHitbox) {
                     if (this.activeHitbox.isNormalHitbox) {
@@ -3031,8 +3228,10 @@
 
                 players.forEach(p => {
                     if (p.id !== pr.owner) {
-                        const dist = Math.hypot((p.x + p.width / 2) - pr.x, (p.y + p.height / 2) - pr.y);
-                        if (dist < pr.radius + 18) {
+                        const touching = pr.rectW
+                            ? (pr.x - pr.rectW / 2 < p.x + p.width && pr.x + pr.rectW / 2 > p.x && pr.y - pr.rectH / 2 < p.y + p.height && pr.y + pr.rectH / 2 > p.y)
+                            : Math.hypot((p.x + p.width / 2) - pr.x, (p.y + p.height / 2) - pr.y) < pr.radius + 18;
+                        if (touching) {
                             p.receiveHit({
                                 damage: pr.damage,
                                 baseKnockback: pr.damage * 0.9,
@@ -3060,9 +3259,18 @@
                 ctx.strokeStyle = '#ffffff';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
-                ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+                if (pr.rectW) ctx.rect(pr.x - pr.rectW / 2, pr.y - pr.rectH / 2, pr.rectW, pr.rectH);
+                else ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.stroke();
+                if (pr.rectW) {
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(pr.x - pr.rectW / 2 + 5, pr.y);
+                    ctx.lineTo(pr.x + pr.rectW / 2 - 5, pr.y);
+                    ctx.stroke();
+                }
                 ctx.restore();
             });
         }
