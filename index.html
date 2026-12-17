@@ -264,7 +264,7 @@
                 <!-- FIGHTER GRID -->
                 <div class="flex-1 flex flex-col justify-center">
                     <h3 class="text-center font-pixel text-xs text-slate-400 mb-3 uppercase tracking-widest">ELIGE TU PERSONAJE</h3>
-                    <div id="fighter-grid" class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-8 gap-2 max-w-5xl mx-auto w-full"></div>
+                    <div id="fighter-grid" class="grid grid-cols-6 sm:grid-cols-9 gap-1.5 max-w-5xl mx-auto w-full"></div>
                 </div>
 
                 <!-- SELECTION SUMMARY & STAGE CHOOSER -->
@@ -474,7 +474,9 @@
             { id: 'pacman', name: 'PAC-MAN', icon: 'PM', bgClass: 'bg-yellow-500', color: '#eab308', speed: 4.6, jumpPower: 12.5, maxJumps: 2, attackPower: 11, specialColor: '#facc15', desc: 'Puñetazo base, Dash Attack al correr, Píldora de Poder y Boca de Riego' },
             { id: 'sonic', name: 'SONIC', icon: 'SN', bgClass: 'bg-blue-600', color: '#2563eb', speed: 7.2, jumpPower: 13.5, maxJumps: 2, attackPower: 9, specialColor: '#3b82f6', desc: 'Transformación de bola de 3s e impulso con trampolín aéreo' },
             { id: 'mr_game_watch', name: 'MISTER GAME ON WATCH', icon: 'GW', bgClass: 'bg-stone-800', color: '#1c1917', speed: 5.0, jumpPower: 13.0, maxJumps: 2, attackPower: 12, specialColor: '#a8a29e', desc: 'Salchichas en la sartén y Martillo Juez con azar de números (1 al 9)' },
-            { id: 'megaman', name: 'MEGAMAN', icon: 'MM', bgClass: 'bg-cyan-500', color: '#06b6d4', speed: 4.8, jumpPower: 13.4, maxJumps: 2, attackPower: 12, specialColor: '#22d3ee', desc: 'Mega Buster Carga en 3 Fases con movilidad total, Metal Blade y Rush Coil' }
+            { id: 'megaman', name: 'MEGAMAN', icon: 'MM', bgClass: 'bg-cyan-500', color: '#06b6d4', speed: 4.8, jumpPower: 13.4, maxJumps: 2, attackPower: 12, specialColor: '#22d3ee', desc: 'Mega Buster Carga en 3 Fases con movilidad total, Metal Blade y Rush Coil' },
+            { id: 'clerk', name: 'CANELITA', icon: 'CN', bgClass: 'bg-yellow-400', color: '#facc15', speed: 4.8, jumpPower: 13.0, maxJumps: 2, attackPower: 8, specialColor: '#a3e635', desc: 'Tilts rápidos, nabos aéreos, patada al suelo y globo de ascenso' },
+            { id: 'gulper', name: 'KIRBY', icon: 'K', bgClass: 'bg-pink-300', color: '#f9a8d4', speed: 4.4, jumpPower: 12.0, maxJumps: 5, attackPower: 8, specialColor: '#f472b6', desc: 'Aspira rivales y copia su habilidad. 5 saltos y Corte Final' }
         ];
 
         // ESCENARIOS (Incluye Dreamland, Templo de Hyrule y Luigi's Mansion)
@@ -964,10 +966,10 @@
         // Renderizar la cuadrícula de personajes
         CHARACTERS.forEach(char => {
             const btn = document.createElement('button');
-            btn.className = `p-2 rounded-xl border-2 border-slate-700 ${char.bgClass} flex flex-col items-center justify-center gap-1 transition card-glow cursor-pointer h-24`;
+            btn.className = `p-2 rounded-xl border-2 border-slate-700 ${char.bgClass} flex flex-col items-center justify-center gap-0.5 transition card-glow cursor-pointer h-20`;
             btn.innerHTML = `
-                <span class="font-pixel text-2xl font-bold text-white">${char.icon}</span>
-                <span class="font-pixel text-[9px] text-slate-100 tracking-tighter truncate w-full text-center">${char.name}</span>
+                <span class="font-pixel text-lg font-bold text-white">${char.icon}</span>
+                <span class="font-pixel text-[7px] text-slate-100 tracking-tighter truncate w-full text-center">${char.name}</span>
             `;
             btn.onclick = () => selectCharacter(char);
             fighterGrid.appendChild(btn);
@@ -1394,6 +1396,7 @@
                 // Pac-Man Dash Attack
                 this.isPacDash = false;
                 this.isUpAir = false;
+                this.turnipAir = false; this.inhaleTimer = 0; this.cutterPhase = 0; this.nairAir = false; this.copyId = null; this.balloonUsed = false; this.balloonTimer = 0;
                 this.pacDashTimer = 0;
 
                 // Mr. Game & Watch States
@@ -1442,6 +1445,7 @@
                 this.pacTrampolineCooldown = 0;
                 this.isPacDash = false;
                 this.isUpAir = false;
+                this.turnipAir = false; this.inhaleTimer = 0; this.cutterPhase = 0; this.nairAir = false; this.copyId = null; this.balloonUsed = false; this.balloonTimer = 0;
                 this.pacDashTimer = 0;
                 this.judgeNumber = null;
                 this.megaChargeFrames = 0;
@@ -1549,6 +1553,7 @@
                     this.isSonicBall = false;
                     this.isPacDash = false;
                     this.isUpAir = false;
+                    this.turnipAir = false; this.inhaleTimer = 0; this.cutterPhase = 0; this.nairAir = false; this.balloonTimer = 0;
                     this.isAttacking = false;
                     this.isMegaCharging = false;
                     this.megaChargeFrames = 0;
@@ -1703,6 +1708,99 @@
                     }
                 }
 
+                // Clerk balloon: usable once per time in the air (landing re-enables it)
+                if (this.isGrounded) this.balloonUsed = false;
+                if (this.balloonTimer > 0) this.balloonTimer--;
+
+                // Clerk neutral air: pom-pom spin
+                if (this.nairAir) {
+                    const t = 28 - this.attackCooldown;
+                    if (this.vy > 1.5) this.vy = 1.5;   // spinning keeps her nearly afloat
+                    if (this.activeHitbox) { this.activeHitbox.x = this.x - (this.activeHitbox.w - this.width) / 2; this.activeHitbox.y = this.y - (this.activeHitbox.h - this.height) / 2; }
+                    if (t >= 3 && t <= 11 && (t - 3) % 4 === 0) {
+                        this.activeHitbox = { x: this.x - 20, y: this.y - 8, w: this.width + 40, h: this.height + 16, damage: 1.5, baseKnockback: 2.2, setKB: true, stun: 9, angle: -Math.PI / 2, once: true };
+                    } else if (t === 16) {
+                        this.activeHitbox = { x: this.x - 24, y: this.y - 10, w: this.width + 48, h: this.height + 20, damage: 6, baseKnockback: 6.5, angle: this.facing === 1 ? -Math.PI / 4 : -3 * Math.PI / 4, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y + 20, '#f43f5e');
+                        audio.playHit(true);
+                    } else if (t > 3 && t < 16 && (t - 3) % 4 === 2) {
+                        this.activeHitbox = null;
+                    } else if (t === 21) {
+                        this.activeHitbox = null;
+                    }
+                    if (this.attackCooldown <= 1 || this.isGrounded) { this.nairAir = false; this.activeHitbox = null; if (this.isGrounded) this.attackCooldown = 6; }
+                }
+
+                // Clerk up air: turnips swung over her head (2 weak hits, 1 strong hit)
+                if (this.turnipAir) {
+                    const t = 28 - this.attackCooldown;
+                    const tilt = this.facing * 0.25;
+                    if (t === 3 || t === 9) {
+                        this.activeHitbox = { x: this.x - 10, y: this.y - 30, w: this.width + 20, h: 36, damage: 2, baseKnockback: 1.4, angle: -Math.PI / 2 + tilt, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y - 14, '#a3e635');
+                    } else if (t === 15) {
+                        this.activeHitbox = { x: this.x - 14, y: this.y - 42, w: this.width + 28, h: 52, damage: 7, baseKnockback: 4.4, angle: -Math.PI / 2 + tilt * 1.6, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y - 18, '#f5f5f4');
+                        audio.playHit(false);
+                    } else if (t === 6 || t === 12 || t === 21) {
+                        this.activeHitbox = null;
+                    }
+                    if (this.attackCooldown <= 1) { this.turnipAir = false; this.activeHitbox = null; }
+                }
+
+                // Gulper inhale: pulls rivals in front of it and copies their ability
+                if (this.inhaleTimer > 0) {
+                    this.inhaleTimer--;
+                    const cx = this.x + this.width / 2, cy = this.y + this.height / 2;
+                    for (const p of players) {
+                        if (p === this || p.invulnerableTimer > 0 || p.isShielding) continue;
+                        const front = ((p.x + p.width / 2) - cx) * this.facing;
+                        if (front > 0 && front < 110 && Math.abs((p.y + p.height / 2) - cy) < 45) {
+                            p.x -= this.facing * 3.5;
+                            if (front < 36) {
+                                if (p.charData.id !== 'gulper') {
+                                    this.copyId = p.charData.id;
+                                    const src = CHARACTERS.find(c => c.id === p.charData.id);
+                                    createBurstParticles(cx, this.y, src ? src.color : '#ffffff');
+                                }
+                                p.damage += 3;
+                                p.vx = this.facing * 7;
+                                p.vy = -4;
+                                p.hitstun = 18;
+                                this.inhaleTimer = 0;
+                                audio.playHit(true);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Gulper Final Cutter: rising slash, diving slash, shock wave on landing
+                if (this.cutterPhase > 0) {
+                    this.cutterT = (this.cutterT || 0) + 1;
+                    this.attackCooldown = Math.max(this.attackCooldown, 5);
+                    if (this.cutterPhase === 1) {
+                        if (this.activeHitbox) { this.activeHitbox.x = this.x - 4; this.activeHitbox.y = this.y - 34; }
+                        if (this.vy >= 0) {
+                            this.cutterPhase = 2;
+                            this.vy = 13;
+                            this.activeHitbox = { x: this.facing === 1 ? this.x + this.width - 6 : this.x - 34, y: this.y + 8, w: 40, h: 58, damage: 9, baseKnockback: 4.5, angle: this.facing === 1 ? Math.PI / 3 : 2 * Math.PI / 3, once: true };
+                            createBurstParticles(this.x + this.width / 2, this.y + 20, '#f472b6');
+                        }
+                    } else if (this.cutterPhase === 2) {
+                        if (this.activeHitbox) { this.activeHitbox.x = this.facing === 1 ? this.x + this.width - 6 : this.x - 34; this.activeHitbox.y = this.y + 8; }
+                        if (this.isGrounded) {
+                            this.cutterPhase = 0;
+                            this.activeHitbox = null;
+                            this.attackCooldown = 12;
+                            projectiles.push({ x: this.x + this.width / 2 + this.facing * 20, y: this.y + this.height - 12, vx: this.facing * 7, vy: 0, radius: 11, damage: 7, color: '#f9a8d4', type: 'cutter_wave', owner: this.id, life: 28 });
+                            createDustParticles(this.x + this.width / 2, this.y + this.height);
+                            screenShake = 8;
+                        }
+                    }
+                    if (this.cutterT > 140) { this.cutterPhase = 0; this.activeHitbox = null; this.attackCooldown = 1; }
+                }
+
                 // Fox up air phases (both hitboxes sit above the character)
                 if (this.isUpAir) {
                     const t = 26 - this.attackCooldown;
@@ -1739,7 +1837,7 @@
                     this.vx *= 0.85;
                 }
 
-                if (input.down && this.isGrounded && this.standingOnPlatform && this.standingOnPlatform.isSoft && !(input.shield && this.shieldHealth > 10)) {
+                if (input.down && this.isGrounded && this.standingOnPlatform && this.standingOnPlatform.isSoft && !(input.shield && this.shieldHealth > 10) && !(this.charData.id === 'clerk' && input.attack)) {
                     this.dropThroughTimer = 15;
                     this.isGrounded = false;
                     this.y += 4;
@@ -2122,6 +2220,38 @@
             }
 
             performNormalAttack(input) {
+                if (this.charData.id === 'clerk' && !this.isGrounded && !input.up && !input.down) {
+                    // neutral air: spin with pom-poms (weak set-knockback hits, then one strong finisher)
+                    this.isAttacking = true;
+                    this.nairAir = true;
+                    this.attackCooldown = 28;
+                    this.hitboxTimer = 0;
+                    this.activeHitbox = null;
+                    audio.playHit(false);
+                    return;
+                }
+
+                if (this.charData.id === 'clerk' && (input.up || input.down)) {
+                    this.isAttacking = true;
+                    const f = this.facing;
+                    if (input.up && this.isGrounded) {            // up tilt
+                        this.attackCooldown = 22; this.hitboxTimer = 8;
+                        this.activeHitbox = { x: this.x - 8, y: this.y - 34, w: this.width + 16, h: 46, damage: 7, baseKnockback: 5.5, angle: -Math.PI / 2 + f * 0.35, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y - 16, '#a3e635');
+                    } else if (input.up) {                        // up air (turnips)
+                        this.turnipAir = true; this.attackCooldown = 28; this.hitboxTimer = 0; this.activeHitbox = null;
+                    } else if (this.isGrounded) {                 // down tilt
+                        this.attackCooldown = 20; this.hitboxTimer = 7;
+                        this.activeHitbox = { x: f === 1 ? this.x + this.width : this.x - 44, y: this.y + this.height - 20, w: 44, h: 20, damage: 6, baseKnockback: 4, angle: f === 1 ? -Math.PI / 5 : -4 * Math.PI / 5, once: true };
+                    } else {                                      // down air (spike)
+                        this.attackCooldown = 28; this.hitboxTimer = 10;
+                        this.activeHitbox = { x: this.x - 4, y: this.y + this.height - 4, w: this.width + 8, h: 30, damage: 9, baseKnockback: 3.5, angle: Math.PI / 2, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y + this.height, '#f5f5f4');
+                    }
+                    audio.playHit(false);
+                    return;
+                }
+
                 if (this.charData.id === 'pacman' && ((input.left && this.facing === -1) || (input.right && this.facing === 1) || Math.abs(this.vx) > 2.0)) {
                     this.isAttacking = true;
                     this.isPacDash = true;
@@ -2845,6 +2975,72 @@
                         return;
                     }
                 }
+
+                // 17. CLERK
+                if (this.charData.id === 'clerk') {
+                    if (!this.isGrounded && !input.up) return;    // up tilt (R) and forward smash (G) are ground-only
+                    if (input.up && this.balloonUsed) return;     // already used this jump: land first
+                    this.isAttacking = true;
+                    if (input.up) {                               // balloon ascent
+                        this.balloonUsed = true;
+                        this.balloonTimer = 45;
+                        this.vy = -15.5;
+                        this.isGrounded = false;
+                        this.attackCooldown = 22;
+                        createBurstParticles(this.x + this.width / 2, this.y + this.height, '#f43f5e');
+                        audio.playSpecial();
+                        return;
+                    }
+                    if (input.special2Triggered) {                // up tilt (R)
+                        this.attackCooldown = 22; this.hitboxTimer = 8;
+                        this.activeHitbox = { x: this.x - 8, y: this.y - 34, w: this.width + 16, h: 46, damage: 7, baseKnockback: 5.5, angle: -Math.PI / 2 + this.facing * 0.35, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y - 16, '#a3e635');
+                        audio.playHit(false);
+                        return;
+                    }
+                    // forward smash (G): party popper with confetti
+                    this.attackCooldown = 38; this.hitboxTimer = 9;
+                    const fw = 58;
+                    const fx = this.facing === 1 ? this.x + this.width : this.x - fw;
+                    this.activeHitbox = { x: fx, y: this.y + 2, w: fw, h: 46, damage: 14, baseKnockback: 8.5, angle: this.facing === 1 ? -Math.PI / 6 : -5 * Math.PI / 6, once: true };
+                    for (const col of ['#f43f5e', '#facc15', '#22c55e', '#38bdf8', '#a855f7']) createBurstParticles(fx + fw / 2, this.y + 22, col);
+                    screenShake = 8;
+                    audio.playHit(true);
+                    return;
+                }
+
+                // 18. GULPER
+                if (this.charData.id === 'kirby') {
+                    if (input.up) {                               // Final Cutter
+                        this.isAttacking = true;
+                        this.cutterPhase = 1; this.cutterT = 0;
+                        this.vy = -13; this.isGrounded = false;
+                        this.attackCooldown = 60; this.hitboxTimer = 0;
+                        this.activeHitbox = { x: this.x - 4, y: this.y - 34, w: this.width + 8, h: 46, damage: 6, baseKnockback: 3, angle: -Math.PI / 2, once: true };
+                        createBurstParticles(this.x + this.width / 2, this.y, '#f472b6');
+                        audio.playSpecial();
+                        return;
+                    }
+                    if (this.copyId && input.down) {              // discard the copied ability (spit a star)
+                        this.copyId = null;
+                        this.isAttacking = true;
+                        this.attackCooldown = 20;
+                        projectiles.push({ x: this.facing === 1 ? this.x + this.width + 5 : this.x - 5, y: this.y + 18, vx: this.facing * 9, vy: 0, radius: 10, damage: 8, color: '#fde047', type: 'star_spit', owner: this.id, life: 40 });
+                        audio.playSpecial();
+                        return;
+                    }
+                    if (this.copyId) {                            // use the copied ability
+                        const real = this.charData;
+                        this.charData = { ...real, id: this.copyId };
+                        try { this.performSpecialAttack(input); } finally { this.charData = real; }
+                        return;
+                    }
+                    this.isAttacking = true;                      // inhale
+                    this.inhaleTimer = 32;
+                    this.attackCooldown = 40;
+                    audio.playSpecial();
+                    return;
+                }
             }
 
             explodeSheikVanish() {
@@ -2895,16 +3091,17 @@
                     return;
                 }
 
-                const knockback = (hit.baseKnockback + (this.damage * 0.18)) * extraMultiplier;
+                const knockback = hit.setKB ? hit.baseKnockback : (hit.baseKnockback + (this.damage * 0.18)) * extraMultiplier;
                 this.vx = Math.cos(hit.angle) * knockback;
                 this.vy = Math.sin(hit.angle) * knockback;
-                this.hitstun = Math.floor(knockback * 1.4);
+                this.hitstun = hit.stun ? hit.stun : Math.floor(knockback * 1.4);
                 this.isScrewAttacking = false;
                 this.isShining = false;
                 this.isParasolActive = false;
                 this.isSonicBall = false;
                 this.isPacDash = false;
                 this.isUpAir = false;
+                this.turnipAir = false; this.inhaleTimer = 0; this.cutterPhase = 0; this.nairAir = false; this.balloonTimer = 0;
                 this.isAttacking = false;
                 this.isMegaCharging = false;
                 this.megaChargeFrames = 0;
@@ -3077,6 +3274,85 @@
                     ctx.font = 'bold 16px "Press Start 2P"';
                     ctx.textAlign = 'center';
                     ctx.fillText(this.charData.icon, this.x + this.width / 2, this.y + 36);
+                }
+
+                // Clerk neutral air: pom-poms spinning around her
+                if (this.nairAir) {
+                    ctx.save();
+                    const ccx = this.x + this.width / 2, ccy = this.y + this.height / 2;
+                    const ang = (28 - this.attackCooldown) * 0.75;
+                    [['#f43f5e', 0], ['#ffffff', Math.PI]].forEach(([col, off]) => {
+                        const px = ccx + Math.cos(ang + off) * 34, py = ccy + Math.sin(ang + off) * 22;
+                        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.moveTo(ccx, ccy); ctx.lineTo(px, py); ctx.stroke();
+                        ctx.fillStyle = col; ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1.5;
+                        for (let k = 0; k < 6; k++) {
+                            const a2 = k * 1.05 + ang * 2;
+                            ctx.beginPath(); ctx.arc(px + Math.cos(a2) * 6, py + Math.sin(a2) * 6, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                        }
+                    });
+                    ctx.restore();
+                }
+                // Clerk balloon ascent: wooden plank under her feet and blue balloons above
+                if (this.balloonTimer > 0) {
+                    ctx.save();
+                    const bx = this.x + this.width / 2;
+                    const bob = Math.sin(gameTimeFrames * 0.25) * 2;
+                    // plank
+                    ctx.fillStyle = '#b45309'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.roundRect(bx - 28, this.y + this.height - 2, 56, 9, 2); ctx.fill(); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(120,53,15,0.6)'; ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(bx - 14, this.y + this.height + 1); ctx.lineTo(bx - 14, this.y + this.height + 5); ctx.moveTo(bx + 12, this.y + this.height + 1); ctx.lineTo(bx + 12, this.y + this.height + 5); ctx.stroke();
+                    // balloons
+                    const fade = Math.min(1, this.balloonTimer / 10);
+                    ctx.globalAlpha = fade;
+                    const offs = [-22, 0, 22];
+                    offs.forEach((ox, i) => {
+                        const cx = bx + ox, cy = this.y - 34 + (i === 1 ? -8 : 0) + bob;
+                        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1.5;
+                        ctx.beginPath(); ctx.moveTo(cx, cy + 14); ctx.lineTo(bx + (ox > 0 ? 14 : ox < 0 ? -14 : 0), this.y + this.height); ctx.stroke();
+                        ctx.fillStyle = '#3b82f6'; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.ellipse(cx, cy, 11, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+                        ctx.beginPath(); ctx.ellipse(cx - 4, cy - 5, 3, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+                    });
+                    ctx.restore();
+                }
+                // Clerk up air turnips
+                if (this.turnipAir) {
+                    ctx.save();
+                    for (let k = 0; k < 3; k++) {
+                        const a = gameTimeFrames * 0.4 + k * 2.09;
+                        const tx = this.x + this.width / 2 + Math.cos(a) * 24, ty = this.y - 16 + Math.sin(a) * 8;
+                        ctx.fillStyle = '#f5f5f4'; ctx.strokeStyle = '#a3a3a3'; ctx.lineWidth = 1.5;
+                        ctx.beginPath(); ctx.arc(tx, ty, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                        ctx.fillStyle = '#22c55e';
+                        ctx.beginPath(); ctx.ellipse(tx, ty - 9, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.restore();
+                }
+                // Gulper: inhale cone and copied-ability hat
+                if (this.charData.id === 'gulper') {
+                    if (this.inhaleTimer > 0) {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+                        const ex = this.facing === 1 ? this.x + this.width : this.x;
+                        ctx.beginPath();
+                        ctx.moveTo(ex, this.y + 20);
+                        ctx.lineTo(ex + this.facing * 110, this.y - 10);
+                        ctx.lineTo(ex + this.facing * 110, this.y + this.height + 10);
+                        ctx.lineTo(ex, this.y + 34);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                    if (this.copyId) {
+                        const src = CHARACTERS.find(c => c.id === this.copyId);
+                        ctx.save();
+                        ctx.fillStyle = src ? src.color : '#fff';
+                        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.roundRect(this.x + 4, this.y - 9, this.width - 8, 10, 4); ctx.fill(); ctx.stroke();
+                        ctx.restore();
+                    }
                 }
 
                 // Puff: red flower on its head
